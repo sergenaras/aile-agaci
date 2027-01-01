@@ -1,0 +1,8 @@
+node_modules
+dist
+release
+data/tree.json
+data/tree.json.tmp
+data/org.json
+data/org.json.tmp
+.DS_Store
