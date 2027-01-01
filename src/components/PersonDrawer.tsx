@@ -2,9 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { FocusMode } from '../engine/focus';
 import { fullName, matchesName, normTr, titleCaseTr } from '../engine/normalize';
 import { inferParentSurname } from '../engine/surname';
-import { compressAvatarFile } from '../utils/image';
-import type { FamilyGraph, Person } from '../types';
+import {
+  DEFAULT_CROP,
+  renderCroppedAvatar,
+  resizeSourcePhoto,
+} from '../utils/image';
+import type { FamilyGraph, Person, PhotoCrop } from '../types';
 import { Avatar } from './Avatar';
+import { PhotoCropper } from './PhotoCropper';
 
 export interface PersonDraft {
   isim: string;
@@ -16,6 +21,8 @@ export interface PersonDraft {
   vefatTarihi: string;
   cinsiyet: 'k' | 'e' | '';
   foto: string | null;
+  fotoKaynak: string | null;
+  fotoKirp: PhotoCrop | null;
   anneId: string | null;
   babaId: string | null;
   esIds: string[];
@@ -179,6 +186,9 @@ export const PersonDrawer: React.FC<PersonDrawerProps> = ({
   const [vefatTarihi, setVefatTarihi] = useState('');
   const [cinsiyet, setCinsiyet] = useState<'k' | 'e' | ''>('');
   const [foto, setFoto] = useState<string | null>(null);
+  const [fotoKaynak, setFotoKaynak] = useState<string | null>(null);
+  const [fotoKirp, setFotoKirp] = useState<PhotoCrop | null>(null);
+  const [cropperOpen, setCropperOpen] = useState(false);
   const [anneId, setAnneId] = useState<string | null>(null);
   const [babaId, setBabaId] = useState<string | null>(null);
   const [esIds, setEsIds] = useState<string[]>([]);
@@ -190,9 +200,11 @@ export const PersonDrawer: React.FC<PersonDrawerProps> = ({
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const birthPickerRef = useRef<HTMLInputElement | null>(null);
   const deathPickerRef = useRef<HTMLInputElement | null>(null);
+  const bakeSeqRef = useRef(0);
 
   useEffect(() => {
     setPhotoError(null);
+    setCropperOpen(false);
     if (mode === 'edit' && person) {
       setIsim(titleCaseTr(person.isim));
       setSoyisim(titleCaseTr(person.soyisim));
@@ -203,6 +215,8 @@ export const PersonDrawer: React.FC<PersonDrawerProps> = ({
       setVefatTarihi(person.vefatTarihi ?? '');
       setCinsiyet(person.cinsiyet ?? '');
       setFoto(person.foto ?? null);
+      setFotoKaynak(person.fotoKaynak ?? null);
+      setFotoKirp(person.fotoKirp ?? null);
       setAnneId(person.anneId ?? null);
       setBabaId(person.babaId ?? null);
       setEsIds(person.esIds ?? []);
@@ -218,6 +232,8 @@ export const PersonDrawer: React.FC<PersonDrawerProps> = ({
       setVefatTarihi(initialDraft?.vefatTarihi ?? '');
       setCinsiyet(initialDraft?.cinsiyet ?? '');
       setFoto(initialDraft?.foto ?? null);
+      setFotoKaynak(initialDraft?.fotoKaynak ?? null);
+      setFotoKirp(initialDraft?.fotoKirp ?? null);
       setAnneId(initialDraft?.anneId ?? null);
       setBabaId(initialDraft?.babaId ?? null);
       setEsIds(initialDraft?.esIds ?? []);
@@ -226,14 +242,29 @@ export const PersonDrawer: React.FC<PersonDrawerProps> = ({
     }
   }, [mode, person, initialDraft]);
 
+  const bakeCrop = async (source: string, nextCrop: PhotoCrop) => {
+    const seq = ++bakeSeqRef.current;
+    try {
+      const baked = await renderCroppedAvatar(source, nextCrop);
+      if (seq === bakeSeqRef.current) {
+        setFoto(baked);
+      }
+    } catch {
+      // ignore bake errors
+    }
+  };
+
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     try {
       setPhotoError(null);
-      const dataUrl = await compressAvatarFile(file);
-      setFoto(dataUrl);
+      const source = await resizeSourcePhoto(file);
+      setFotoKaynak(source);
+      setFotoKirp(DEFAULT_CROP);
+      setCropperOpen(true);
+      await bakeCrop(source, DEFAULT_CROP);
     } catch {
       setPhotoError('Görsel okunamadı.');
     }
@@ -254,6 +285,8 @@ export const PersonDrawer: React.FC<PersonDrawerProps> = ({
         vefatTarihi: vefatTarihi.trim(),
         cinsiyet,
         foto,
+        fotoKaynak,
+        fotoKirp,
         anneId,
         babaId,
         esIds,
@@ -304,47 +337,88 @@ export const PersonDrawer: React.FC<PersonDrawerProps> = ({
 
   const surnameHint = mode === 'create' ? initialDraft?.surnameHint : undefined;
 
+  const cropSource = fotoKaynak ?? foto;
+
   return (
     <aside className="person-drawer" aria-label="Kişi bilgileri">
       <div className="drawer-header">
         <h2>{mode === 'create' ? 'Yeni kişi ekle' : fullName(person!) || 'Kişi'}</h2>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Kapat">
-          ✕
-        </button>
+        <div className="drawer-header-actions">
+          <button
+            type="submit"
+            form="person-drawer-form"
+            className="btn-save-top"
+          >
+            {mode === 'create' ? 'Ekle' : 'Kaydet'}
+          </button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Kapat">
+            ✕
+          </button>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="drawer-form">
-        <div className="avatar-upload-row">
-          <Avatar src={foto} alt={titleCaseTr(isim) || 'Kişi'} size={64} />
-          <div className="avatar-upload-actions">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => photoInputRef.current?.click()}
-            >
-              {foto ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle'}
-            </button>
-            {foto && (
+      <div className="drawer-body">
+        <form id="person-drawer-form" onSubmit={handleSubmit} className="drawer-form">
+          <div className="avatar-upload-row">
+            <Avatar src={foto} alt={titleCaseTr(isim) || 'Kişi'} size={64} />
+            <div className="avatar-upload-actions">
               <button
                 type="button"
-                className="btn-ghost"
-                onClick={() => setFoto(null)}
+                className="btn-secondary"
+                onClick={() => photoInputRef.current?.click()}
               >
-                Kaldır
+                {foto ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle'}
               </button>
-            )}
-            <input
-              ref={photoInputRef}
-              id="person-photo"
-              name="foto"
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={handlePhotoSelect}
-            />
-            {photoError && <span className="field-error">{photoError}</span>}
+              {cropSource && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    if (!fotoKaynak && foto) setFotoKaynak(foto);
+                    setCropperOpen((v) => !v);
+                  }}
+                >
+                  {cropperOpen ? 'Gizle' : 'Konumu ayarla'}
+                </button>
+              )}
+              {foto && (
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => {
+                    setFoto(null);
+                    setFotoKaynak(null);
+                    setFotoKirp(null);
+                    setCropperOpen(false);
+                  }}
+                >
+                  Kaldır
+                </button>
+              )}
+              <input
+                ref={photoInputRef}
+                id="person-photo"
+                name="foto"
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={handlePhotoSelect}
+              />
+              {photoError && <span className="field-error">{photoError}</span>}
+            </div>
           </div>
-        </div>
+
+          {cropperOpen && cropSource && (
+            <PhotoCropper
+              source={cropSource}
+              crop={fotoKirp ?? DEFAULT_CROP}
+              onChange={(nextCrop) => {
+                setFotoKirp(nextCrop);
+                bakeCrop(cropSource, nextCrop);
+              }}
+              onDone={() => setCropperOpen(false)}
+            />
+          )}
 
         <label className="field" htmlFor="person-isim">
           <span>İsim</span>
@@ -613,15 +687,7 @@ export const PersonDrawer: React.FC<PersonDrawerProps> = ({
           </div>
         )}
 
-        <div className="drawer-actions">
-          <button type="submit" className="btn-primary">
-            {mode === 'create' ? 'Ekle' : 'Kaydet'}
-          </button>
-          <button type="button" className="btn-secondary" onClick={onClose}>
-            İptal
-          </button>
-        </div>
-      </form>
+        </form>
 
       {mode === 'edit' && person && (
         <div className="drawer-relations">
@@ -834,6 +900,7 @@ export const PersonDrawer: React.FC<PersonDrawerProps> = ({
           </div>
         </div>
       )}
+      </div>
     </aside>
   );
 };

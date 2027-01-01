@@ -1,3 +1,9 @@
+export interface PhotoCrop {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
 export interface Person {
   id: string;
   isim: string;
@@ -12,6 +18,8 @@ export interface Person {
   vefatTarihi?: string;
   cinsiyet?: 'k' | 'e' | '';
   foto?: string | null;
+  fotoKaynak?: string | null;
+  fotoKirp?: PhotoCrop | null;
   not?: string;
   manualPos?: { x: number; y: number } | null;
 }
@@ -105,6 +113,8 @@ export interface OrgMember {
   matrisYoneticiIds?: string[];
   acikPozisyon?: boolean;
   foto?: string | null;
+  fotoKaynak?: string | null;
+  fotoKirp?: PhotoCrop | null;
   eposta?: string;
   not?: string;
   manualPos?: { x: number; y: number } | null;

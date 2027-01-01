@@ -1,9 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { fullName, normTr, titleCaseTr } from '../engine/normalize';
 import { PRESET_DEPARTMENTS } from '../org/departments';
-import type { OrgGraph, OrgMember } from '../types';
-import { compressAvatarFile } from '../utils/image';
+import type { OrgGraph, OrgMember, PhotoCrop } from '../types';
+import {
+  DEFAULT_CROP,
+  renderCroppedAvatar,
+  resizeSourcePhoto,
+} from '../utils/image';
 import { Avatar } from './Avatar';
+import { PhotoCropper } from './PhotoCropper';
 
 export interface OrgDraft {
   isim: string;
@@ -15,6 +20,8 @@ export interface OrgDraft {
   matrisYoneticiIds: string[];
   acikPozisyon: boolean;
   foto: string | null;
+  fotoKaynak: string | null;
+  fotoKirp: PhotoCrop | null;
   eposta: string;
   not: string;
 }
@@ -53,6 +60,9 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
   const [matrisYoneticiIds, setMatrisYoneticiIds] = useState<string[]>([]);
   const [acikPozisyon, setAcikPozisyon] = useState(false);
   const [foto, setFoto] = useState<string | null>(null);
+  const [fotoKaynak, setFotoKaynak] = useState<string | null>(null);
+  const [fotoKirp, setFotoKirp] = useState<PhotoCrop | null>(null);
+  const [cropperOpen, setCropperOpen] = useState(false);
   const [eposta, setEposta] = useState('');
   const [not, setNot] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -61,9 +71,11 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
   const [mgrMenuOpen, setMgrMenuOpen] = useState(false);
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const bakeSeqRef = useRef(0);
 
   useEffect(() => {
     setPhotoError(null);
+    setCropperOpen(false);
     if (mode === 'edit' && member) {
       setIsim(titleCaseTr(member.isim));
       setSoyisim(titleCaseTr(member.soyisim));
@@ -74,6 +86,8 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
       setMatrisYoneticiIds(member.matrisYoneticiIds ?? []);
       setAcikPozisyon(Boolean(member.acikPozisyon));
       setFoto(member.foto ?? null);
+      setFotoKaynak(member.fotoKaynak ?? null);
+      setFotoKirp(member.fotoKirp ?? null);
       setEposta(member.eposta ?? '');
       setNot(member.not ?? '');
       setConfirmDelete(false);
@@ -87,6 +101,8 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
       setMatrisYoneticiIds(initialDraft?.matrisYoneticiIds ?? []);
       setAcikPozisyon(Boolean(initialDraft?.acikPozisyon));
       setFoto(initialDraft?.foto ?? null);
+      setFotoKaynak(initialDraft?.fotoKaynak ?? null);
+      setFotoKirp(initialDraft?.fotoKirp ?? null);
       setEposta(initialDraft?.eposta ?? '');
       setNot(initialDraft?.not ?? '');
       setConfirmDelete(false);
@@ -114,14 +130,29 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
     );
   }, [member?.id, members, yonetici]);
 
+  const bakeCrop = async (source: string, nextCrop: PhotoCrop) => {
+    const seq = ++bakeSeqRef.current;
+    try {
+      const baked = await renderCroppedAvatar(source, nextCrop);
+      if (seq === bakeSeqRef.current) {
+        setFoto(baked);
+      }
+    } catch {
+      // ignore bake errors
+    }
+  };
+
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     try {
       setPhotoError(null);
-      const dataUrl = await compressAvatarFile(file);
-      setFoto(dataUrl);
+      const source = await resizeSourcePhoto(file);
+      setFotoKaynak(source);
+      setFotoKirp(DEFAULT_CROP);
+      setCropperOpen(true);
+      await bakeCrop(source, DEFAULT_CROP);
     } catch {
       setPhotoError('Görsel okunamadı.');
     }
@@ -141,6 +172,8 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
         matrisYoneticiIds,
         acikPozisyon,
         foto,
+        fotoKaynak,
+        fotoKirp,
         eposta: eposta.trim(),
         not: not.trim(),
       },
@@ -170,6 +203,8 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
     ? graph.ambiguities.filter((a) => a.memberId === member.id)
     : [];
 
+  const cropSource = fotoKaynak ?? foto;
+
   return (
     <aside className="person-drawer" aria-label="Çalışan bilgileri">
       <div className="drawer-header">
@@ -180,43 +215,82 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
               ? member.unvan || 'Açık Pozisyon'
               : fullName(member!) || member?.unvan || 'Çalışan'}
         </h2>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Kapat">
-          ✕
-        </button>
+        <div className="drawer-header-actions">
+          <button
+            type="submit"
+            form="org-drawer-form"
+            className="btn-save-top"
+          >
+            {mode === 'create' ? 'Ekle' : 'Kaydet'}
+          </button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Kapat">
+            ✕
+          </button>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="drawer-form">
-        <div className="avatar-upload-row">
-          <Avatar src={foto} alt={titleCaseTr(isim) || 'Pozisyon'} size={60} />
-          <div className="avatar-upload-actions">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => photoInputRef.current?.click()}
-            >
-              {foto ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle'}
-            </button>
-            {foto && (
+      <div className="drawer-body">
+        <form id="org-drawer-form" onSubmit={handleSubmit} className="drawer-form">
+          <div className="avatar-upload-row">
+            <Avatar src={foto} alt={titleCaseTr(isim) || 'Pozisyon'} size={60} />
+            <div className="avatar-upload-actions">
               <button
                 type="button"
-                className="btn-ghost"
-                onClick={() => setFoto(null)}
+                className="btn-secondary"
+                onClick={() => photoInputRef.current?.click()}
               >
-                Kaldır
+                {foto ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle'}
               </button>
-            )}
-            <input
-              ref={photoInputRef}
-              id="org-photo"
-              name="orgFoto"
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={handlePhotoSelect}
-            />
-            {photoError && <span className="field-error">{photoError}</span>}
+              {cropSource && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    if (!fotoKaynak && foto) setFotoKaynak(foto);
+                    setCropperOpen((v) => !v);
+                  }}
+                >
+                  {cropperOpen ? 'Gizle' : 'Konumu ayarla'}
+                </button>
+              )}
+              {foto && (
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => {
+                    setFoto(null);
+                    setFotoKaynak(null);
+                    setFotoKirp(null);
+                    setCropperOpen(false);
+                  }}
+                >
+                  Kaldır
+                </button>
+              )}
+              <input
+                ref={photoInputRef}
+                id="org-photo"
+                name="orgFoto"
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={handlePhotoSelect}
+              />
+              {photoError && <span className="field-error">{photoError}</span>}
+            </div>
           </div>
-        </div>
+
+          {cropperOpen && cropSource && (
+            <PhotoCropper
+              source={cropSource}
+              crop={fotoKirp ?? DEFAULT_CROP}
+              onChange={(nextCrop) => {
+                setFotoKirp(nextCrop);
+                bakeCrop(cropSource, nextCrop);
+              }}
+              onDone={() => setCropperOpen(false)}
+            />
+          )}
 
         <label className="checkbox-row" htmlFor="org-vacant">
           <input
@@ -414,15 +488,7 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
           </div>
         )}
 
-        <div className="drawer-actions">
-          <button type="submit" className="btn-primary">
-            {mode === 'create' ? 'Ekle' : 'Kaydet'}
-          </button>
-          <button type="button" className="btn-secondary" onClick={onClose}>
-            İptal
-          </button>
-        </div>
-      </form>
+        </form>
 
       {mode === 'edit' && member && (
         <div className="drawer-relations">
@@ -513,6 +579,7 @@ export const OrgDrawer: React.FC<OrgDrawerProps> = ({
           </div>
         </div>
       )}
+      </div>
     </aside>
   );
 };

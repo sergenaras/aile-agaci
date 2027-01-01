@@ -17,6 +17,7 @@ import { computeFamilyLayout } from './layout';
 import { displayNameWithMaiden, normTr, titleCaseTr } from './normalize';
 import { inferParentSurname } from './surname';
 import { validateFamilyTree } from './validation';
+import { computeCoverDrawRect } from '../utils/image';
 
 function assertNoOverlaps(nodes: Record<string, LayoutNode>) {
   const list = Object.values(nodes);
@@ -333,5 +334,27 @@ describe('arrange helpers', () => {
       b: { x: 350, y: 30 },
       c: { x: 700, y: 20 },
     });
+  });
+});
+
+describe('computeCoverDrawRect', () => {
+  it('centers wide landscape images and pans cleanly within overflow bounds', () => {
+    const center = computeCoverDrawRect(800, 400, 256, { x: 50, y: 50, zoom: 1 });
+    expect(center.drawH).toBe(256);
+    expect(center.drawW).toBe(512);
+    expect(center.overflowX).toBe(256);
+    expect(center.drawX).toBe(-128);
+    expect(center.drawY).toBeCloseTo(0);
+
+    const rightEdge = computeCoverDrawRect(800, 400, 256, { x: 100, y: 50, zoom: 1 });
+    expect(rightEdge.drawX).toBe(-256);
+  });
+
+  it('scales square images by zoom factor for vertical and horizontal pan', () => {
+    const zoomed = computeCoverDrawRect(500, 500, 256, { x: 0, y: 100, zoom: 2 });
+    expect(zoomed.drawW).toBe(512);
+    expect(zoomed.drawH).toBe(512);
+    expect(zoomed.drawX).toBeCloseTo(0);
+    expect(zoomed.drawY).toBe(-256);
   });
 });
