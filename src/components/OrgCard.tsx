@@ -14,15 +14,11 @@ interface OrgCardProps {
   dimmedByFilter?: boolean;
   isGroupDragging?: boolean;
   hasAmbiguity: boolean;
-  hasReports?: boolean;
-  collapsed?: boolean;
-  hiddenDescendantCount?: number;
   scale: number;
   onSelect: (id: string, additive: boolean) => void;
   onDragStart: (id: string) => void;
   onDragMove: (dx: number, dy: number) => void;
   onDragEnd: (id: string, dx: number, dy: number) => void;
-  onToggleCollapse?: (id: string) => void;
 }
 
 export const OrgCard: React.FC<OrgCardProps> = ({
@@ -35,15 +31,11 @@ export const OrgCard: React.FC<OrgCardProps> = ({
   dimmedByFilter = false,
   isGroupDragging = false,
   hasAmbiguity,
-  hasReports = false,
-  collapsed = false,
-  hiddenDescendantCount = 0,
   scale,
   onSelect,
   onDragStart,
   onDragMove,
   onDragEnd,
-  onToggleCollapse,
 }) => {
   const dragRef = useRef<{
     startClientX: number;
@@ -166,20 +158,6 @@ export const OrgCard: React.FC<OrgCardProps> = ({
           </div>
         )}
       </div>
-      {hasReports && onToggleCollapse && (
-        <button
-          type="button"
-          className={`collapse-toggle ${collapsed ? 'is-collapsed' : ''}`}
-          title={collapsed ? 'Ekibi aç' : 'Ekibi gizle'}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleCollapse(member.id);
-          }}
-        >
-          {collapsed ? `+${hiddenDescendantCount}` : '−'}
-        </button>
-      )}
     </div>
   );
 };

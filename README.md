@@ -2,6 +2,10 @@
 
 Yerelde çalışan basit bir aile ağacı ve şirket organizasyon şeması uygulaması. Üst çubuktan `Aile` veya `Organizasyon` modları arasında geçiş yapılabilir; her iki modun verisi ayrı JSON dosyalarında tutulur (`data/tree.json` ve `data/org.json`).
 
+![Aile ağacı görünümü](docs/aile-agaci.png)
+
+![Organizasyon şeması görünümü](docs/organizasyon.png)
+
 ## İndir ve tek tıkla çalıştır
 
 GitHub **Releases** sayfasından veya **Actions** artifact bölümünden iki paketten birini indirebilirsiniz:
@@ -45,7 +49,7 @@ Komut çalıştığında `http://127.0.0.1:3456` adresi açılır.
 - Aynı anne ve baba adına sahip kişiler `kardeş` çizgisiyle (yeşil), eşler `eş` çizgisiyle (bordo), anne-babadan çocuklara inen bağlar `ebeveyn` çizgisiyle (mavi) birleşir.
 - Evli bir kadının kartından anne veya baba kartı oluştururken program varsa kızlık soyadını, yoksa erkek kardeşinin soyadını önerir.
 - Üst çubuktaki `Akrabalık` aracı iki kişi arasındaki bağı (hala, dayı, amca, teyze, kuzen, yenge, görümce vb.) bulur ve yolu vurgular.
-- Karttaki `Atalar` / `Alt soy` / `Yakın soy` düğmeleriyle ya da bir kişiyi seçip üstteki `Odakla` (`Odak boz`) tuşuyla yalnızca o kişiyi, kardeşlerini ve yukarı doğru atalarını görebilirsiniz; kart altındaki `−` düğmesi de alt dalları gizler.
+- Karttaki `Atalar` / `Alt soy` / `Yakın soy` düğmeleriyle ya da bir kişiyi seçip üstteki `Odakla` (`Odak boz`) tuşuyla yalnızca o kişiyi, kardeşlerini ve yukarı doğru atalarını görebilirsiniz.
 - `Toplu seç` (veya `Shift` ile tıklama / alan çizme) ile birden fazla kartı seçip birlikte sürükleyebilir, aynı satır/sütuna hizalayabilir veya aralarındaki piksel mesafesini ayarlayabilirsiniz.
 - `Kontrol` düğmesi tarih ve tekrar tutarsızlıklarını listeler; `Dosya ▾` menüsünden JSON, SVG, GEDCOM (`.ged`) dışa/içe aktarımı ve yatay yazdırma yapılabilir.
 - **Organizasyon modu:** Doğrudan yönetici (`yonetici`) üzerinden dikey veya yatay şirket şeması kurar; departman renkleri, toplam ekip sayısı, `Açık pozisyon` kartları ve kesikli `matris` yönetici bağlarını destekler.

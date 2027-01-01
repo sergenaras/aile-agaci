@@ -14,16 +14,11 @@ interface OrgCanvasProps {
   showMatrix: boolean;
   selectedIds: Set<string>;
   selectionMode: boolean;
-  hasReportsById: Record<string, boolean>;
-  collapsedIds: Set<string>;
-  hiddenCountByManager: Record<string, number>;
   hasManualPositions: boolean;
   onSelectMember: (id: string | null, additive?: boolean) => void;
   onMarqueeSelect: (ids: string[], additive: boolean) => void;
   onMoveMembers: (ids: string[], dx: number, dy: number) => void;
   onResetPositions: () => void;
-  onToggleCollapse: (id: string) => void;
-  onExpandAll: () => void;
   onToggleDirection: () => void;
   onToggleMatrix: () => void;
   onSetDepartmentFilter: (dept: string | null) => void;
@@ -48,16 +43,11 @@ export const OrgCanvas = React.forwardRef<TreeCanvasHandle, OrgCanvasProps>(
       showMatrix,
       selectedIds,
       selectionMode,
-      hasReportsById,
-      collapsedIds,
-      hiddenCountByManager,
       hasManualPositions,
       onSelectMember,
       onMarqueeSelect,
       onMoveMembers,
       onResetPositions,
-      onToggleCollapse,
-      onExpandAll,
       onToggleDirection,
       onToggleMatrix,
       onSetDepartmentFilter,
@@ -484,15 +474,11 @@ export const OrgCanvas = React.forwardRef<TreeCanvasHandle, OrgCanvasProps>(
                 dimmedByFilter={dimmed}
                 isGroupDragging={draggingIds.has(node.id)}
                 hasAmbiguity={ambiguousIds.has(node.id)}
-                hasReports={Boolean(hasReportsById[node.id])}
-                collapsed={collapsedIds.has(node.id)}
-                hiddenDescendantCount={hiddenCountByManager[node.id] ?? 0}
                 scale={transform.scale}
                 onSelect={onSelectMember}
                 onDragStart={handleCardDragStart}
                 onDragMove={handleCardDragMove}
                 onDragEnd={handleCardDragEnd}
-                onToggleCollapse={onToggleCollapse}
               />
             );
           })}
@@ -544,11 +530,6 @@ export const OrgCanvas = React.forwardRef<TreeCanvasHandle, OrgCanvasProps>(
           <button type="button" onClick={fitToView}>
             Ortala
           </button>
-          {collapsedIds.size > 0 && (
-            <button type="button" onClick={onExpandAll}>
-              Tüm dalları aç
-            </button>
-          )}
           {hasManualPositions && (
             <button type="button" onClick={onResetPositions}>
               Düzeni sıfırla

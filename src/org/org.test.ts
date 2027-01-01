@@ -65,24 +65,15 @@ describe('Organization chart engine & layout', () => {
     assertNoOverlaps(layout.nodes);
   });
 
-  it('supports focus chain and branch collapse', () => {
+  it('supports focus chain', () => {
     const graph = computeOrgGraph(SAMPLE_ORG.members);
 
-    const focused = computeVisibleOrgMembers(SAMPLE_ORG.members, graph, 'o-irem', new Set());
-    expect(focused.visibleMembers.map((m) => m.id).sort()).toEqual([
+    const focused = computeVisibleOrgMembers(SAMPLE_ORG.members, graph, 'o-irem');
+    expect(focused.map((m) => m.id).sort()).toEqual([
       'o-irem',
       'o-nehir',
       'o-selim',
       'o-zehra',
     ]);
-
-    const collapsed = computeVisibleOrgMembers(
-      SAMPLE_ORG.members,
-      graph,
-      null,
-      new Set(['o-nehir']),
-    );
-    expect(collapsed.hiddenCountByManager['o-nehir']).toBe(4);
-    expect(collapsed.visibleMembers).toHaveLength(7);
   });
 });

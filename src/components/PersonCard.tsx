@@ -13,15 +13,11 @@ interface PersonCardProps {
   inKinshipPath?: boolean;
   isGroupDragging?: boolean;
   hasAmbiguity: boolean;
-  hasChildren?: boolean;
-  collapsed?: boolean;
-  hiddenDescendantCount?: number;
   scale: number;
   onSelect: (id: string, additive: boolean) => void;
   onDragStart: (id: string) => void;
   onDragMove: (dx: number, dy: number) => void;
   onDragEnd: (id: string, dx: number, dy: number) => void;
-  onToggleCollapse?: (id: string) => void;
 }
 
 export const PersonCard: React.FC<PersonCardProps> = ({
@@ -33,15 +29,11 @@ export const PersonCard: React.FC<PersonCardProps> = ({
   inKinshipPath = false,
   isGroupDragging = false,
   hasAmbiguity,
-  hasChildren = false,
-  collapsed = false,
-  hiddenDescendantCount = 0,
   scale,
   onSelect,
   onDragStart,
   onDragMove,
   onDragEnd,
-  onToggleCollapse,
 }) => {
   const dragRef = useRef<{
     startClientX: number;
@@ -152,20 +144,6 @@ export const PersonCard: React.FC<PersonCardProps> = ({
           </div>
         )}
       </div>
-      {hasChildren && onToggleCollapse && (
-        <button
-          type="button"
-          className={`collapse-toggle ${collapsed ? 'is-collapsed' : ''}`}
-          title={collapsed ? 'Alt dalı aç' : 'Alt dalı gizle'}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleCollapse(person.id);
-          }}
-        >
-          {collapsed ? `+${hiddenDescendantCount}` : '−'}
-        </button>
-      )}
     </div>
   );
 };

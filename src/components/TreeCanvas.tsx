@@ -16,16 +16,11 @@ interface TreeCanvasProps {
   selectedIds: Set<string>;
   selectionMode: boolean;
   kinshipPathNodeIds?: Set<string>;
-  hasChildrenById?: Record<string, boolean>;
-  collapsedIds?: Set<string>;
-  hiddenCountByParent?: Record<string, number>;
   hasManualPositions: boolean;
   onSelectPerson: (id: string | null, additive?: boolean) => void;
   onMarqueeSelect: (ids: string[], additive: boolean) => void;
   onMovePeople: (ids: string[], dx: number, dy: number) => void;
   onResetPositions: () => void;
-  onToggleCollapse?: (id: string) => void;
-  onExpandAll?: () => void;
 }
 
 const EDGE_COLORS: Record<EdgeKind, string> = {
@@ -50,16 +45,11 @@ export const TreeCanvas = React.forwardRef<TreeCanvasHandle, TreeCanvasProps>(
       selectedIds,
       selectionMode,
       kinshipPathNodeIds,
-      hasChildrenById = {},
-      collapsedIds = new Set(),
-      hiddenCountByParent = {},
       hasManualPositions,
       onSelectPerson,
       onMarqueeSelect,
       onMovePeople,
       onResetPositions,
-      onToggleCollapse,
-      onExpandAll,
     },
     ref,
   ) => {
@@ -474,15 +464,11 @@ export const TreeCanvas = React.forwardRef<TreeCanvasHandle, TreeCanvasProps>(
                 inKinshipPath={Boolean(kinshipPathNodeIds?.has(node.id))}
                 isGroupDragging={draggingIds.has(node.id)}
                 hasAmbiguity={ambiguousPersonIds.has(node.id)}
-                hasChildren={Boolean(hasChildrenById[node.id])}
-                collapsed={collapsedIds.has(node.id)}
-                hiddenDescendantCount={hiddenCountByParent[node.id] ?? 0}
                 scale={transform.scale}
                 onSelect={onSelectPerson}
                 onDragStart={handleCardDragStart}
                 onDragMove={handleCardDragMove}
                 onDragEnd={handleCardDragEnd}
-                onToggleCollapse={onToggleCollapse}
               />
             );
           })}
@@ -532,11 +518,6 @@ export const TreeCanvas = React.forwardRef<TreeCanvasHandle, TreeCanvasProps>(
           <button type="button" onClick={fitToView}>
             Ortala
           </button>
-          {collapsedIds.size > 0 && onExpandAll && (
-            <button type="button" onClick={onExpandAll}>
-              Tüm dalları aç
-            </button>
-          )}
           {hasManualPositions && (
             <button type="button" onClick={onResetPositions}>
               Düzeni sıfırla

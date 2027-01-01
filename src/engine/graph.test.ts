@@ -217,30 +217,20 @@ describe('findKinship', () => {
 });
 
 describe('computeVisiblePeople', () => {
-  it('filters descendants and collapses branches cleanly', () => {
+  it('filters descendants cleanly', () => {
     const graph = computeFamilyGraph(SAMPLE_TREE.people);
 
     const desc = computeVisiblePeople(
       SAMPLE_TREE.people,
       graph,
       { personId: 'p-murat', mode: 'descendants' },
-      new Set(),
     );
-    expect(desc.visiblePeople.map((p) => p.id).sort()).toEqual([
+    expect(desc.map((p) => p.id).sort()).toEqual([
       'p-deniz',
       'p-ece',
       'p-kaan',
       'p-murat',
     ]);
-
-    const collapsed = computeVisiblePeople(
-      SAMPLE_TREE.people,
-      graph,
-      null,
-      new Set(['p-murat']),
-    );
-    expect(collapsed.hiddenCountByParent['p-murat']).toBe(2);
-    expect(collapsed.visiblePeople).toHaveLength(14);
   });
 
   it('includes only the person, their siblings, and upward ancestors in ancestors_siblings mode', () => {
@@ -249,10 +239,9 @@ describe('computeVisiblePeople', () => {
       SAMPLE_TREE.people,
       graph,
       { personId: 'p-ece', mode: 'ancestors_siblings' },
-      new Set(),
     );
 
-    const visibleIds = result.visiblePeople.map((p) => p.id).sort();
+    const visibleIds = result.map((p) => p.id).sort();
     expect(visibleIds).toEqual([
       'p-ayse',
       'p-deniz',

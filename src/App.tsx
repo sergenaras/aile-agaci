@@ -77,7 +77,6 @@ export function App() {
   const [drawerMode, setDrawerMode] = useState<'closed' | 'create' | 'edit'>('closed');
   const [quickDraft, setQuickDraft] = useState<Partial<PersonDraft> | undefined>();
   const [focus, setFocus] = useState<FocusState | null>(null);
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [kinshipOpen, setKinshipOpen] = useState(false);
   const [kinshipFromId, setKinshipFromId] = useState<string>('');
   const [kinshipToId, setKinshipToId] = useState<string>('');
@@ -94,7 +93,6 @@ export function App() {
   const [orgShowMatrix, setOrgShowMatrix] = useState(true);
   const [orgDepartmentFilter, setOrgDepartmentFilter] = useState<string | null>(null);
   const [orgFocusId, setOrgFocusId] = useState<string | null>(null);
-  const [orgCollapsedIds, setOrgCollapsedIds] = useState<Set<string>>(() => new Set());
 
   // Shared UI state
   const [loaded, setLoaded] = useState(false);
@@ -218,17 +216,17 @@ export function App() {
 
   // Family computed
   const fullGraph = useMemo(() => computeFamilyGraph(people), [people]);
-  const visibility = useMemo(
-    () => computeVisiblePeople(people, fullGraph, focus, collapsedIds),
-    [collapsedIds, focus, fullGraph, people],
+  const visiblePeople = useMemo(
+    () => computeVisiblePeople(people, fullGraph, focus),
+    [focus, fullGraph, people],
   );
   const visibleGraph = useMemo(
-    () => computeFamilyGraph(visibility.visiblePeople),
-    [visibility.visiblePeople],
+    () => computeFamilyGraph(visiblePeople),
+    [visiblePeople],
   );
   const layout = useMemo(
-    () => computeFamilyLayout(visibility.visiblePeople, visibleGraph),
-    [visibility.visiblePeople, visibleGraph],
+    () => computeFamilyLayout(visiblePeople, visibleGraph),
+    [visiblePeople, visibleGraph],
   );
   const validationIssues = useMemo(
     () => validateFamilyTree(people, fullGraph),
@@ -245,17 +243,17 @@ export function App() {
 
   // Org computed
   const fullOrgGraph = useMemo(() => computeOrgGraph(orgMembers), [orgMembers]);
-  const orgVisibility = useMemo(
-    () => computeVisibleOrgMembers(orgMembers, fullOrgGraph, orgFocusId, orgCollapsedIds),
-    [fullOrgGraph, orgCollapsedIds, orgFocusId, orgMembers],
+  const visibleOrgMembers = useMemo(
+    () => computeVisibleOrgMembers(orgMembers, fullOrgGraph, orgFocusId),
+    [fullOrgGraph, orgFocusId, orgMembers],
   );
   const visibleOrgGraph = useMemo(
-    () => computeOrgGraph(orgVisibility.visibleMembers),
-    [orgVisibility.visibleMembers],
+    () => computeOrgGraph(visibleOrgMembers),
+    [visibleOrgMembers],
   );
   const orgLayout = useMemo(
-    () => computeOrgLayout(orgVisibility.visibleMembers, visibleOrgGraph, orgDirection),
-    [orgDirection, orgVisibility.visibleMembers, visibleOrgGraph],
+    () => computeOrgLayout(visibleOrgMembers, visibleOrgGraph, orgDirection),
+    [orgDirection, visibleOrgMembers, visibleOrgGraph],
   );
   const orgDeptCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -570,14 +568,12 @@ export function App() {
         setSelectedIds(new Set());
         setDrawerMode('closed');
         setFocus(null);
-        setCollapsedIds(new Set());
         window.setTimeout(() => familyCanvasRef.current?.fitToView(), 40);
       } else if (appMode === 'org' && Array.isArray(parsed.members)) {
         updateOrgMembers(() => parsed.members!);
         setOrgSelectedIds(new Set());
         setOrgDrawerMode('closed');
         setOrgFocusId(null);
-        setOrgCollapsedIds(new Set());
         window.setTimeout(() => orgCanvasRef.current?.fitToView(), 40);
       }
     } catch {
@@ -598,7 +594,6 @@ export function App() {
         setSelectedIds(new Set());
         setDrawerMode('closed');
         setFocus(null);
-        setCollapsedIds(new Set());
         window.setTimeout(() => familyCanvasRef.current?.fitToView(), 40);
       }
     } catch {
@@ -980,14 +975,12 @@ export function App() {
                         setSelectedIds(new Set());
                         setDrawerMode('closed');
                         setFocus(null);
-                        setCollapsedIds(new Set());
                         window.setTimeout(() => familyCanvasRef.current?.fitToView(), 40);
                       } else {
                         updateOrgMembers(() => SAMPLE_ORG.members);
                         setOrgSelectedIds(new Set());
                         setOrgDrawerMode('closed');
                         setOrgFocusId(null);
-                        setOrgCollapsedIds(new Set());
                         setOrgDepartmentFilter(null);
                         window.setTimeout(() => orgCanvasRef.current?.fitToView(), 40);
                       }
@@ -1006,13 +999,11 @@ export function App() {
                         setSelectedIds(new Set());
                         setDrawerMode('closed');
                         setFocus(null);
-                        setCollapsedIds(new Set());
                       } else {
                         updateOrgMembers(() => []);
                         setOrgSelectedIds(new Set());
                         setOrgDrawerMode('closed');
                         setOrgFocusId(null);
-                        setOrgCollapsedIds(new Set());
                         setOrgDepartmentFilter(null);
                       }
                       setSelectionMode(false);
@@ -1256,23 +1247,11 @@ export function App() {
                 selectedIds={selectedIds}
                 selectionMode={selectionMode}
                 kinshipPathNodeIds={kinshipPathNodeIds}
-                hasChildrenById={visibility.hasChildrenById}
-                collapsedIds={collapsedIds}
-                hiddenCountByParent={visibility.hiddenCountByParent}
                 hasManualPositions={hasManualPositions}
                 onSelectPerson={handleSelectEntity}
                 onMarqueeSelect={handleMarqueeSelect}
                 onMovePeople={handleMoveEntities}
                 onResetPositions={handleResetPositions}
-                onToggleCollapse={(id) =>
-                  setCollapsedIds((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(id)) next.delete(id);
-                    else next.add(id);
-                    return next;
-                  })
-                }
-                onExpandAll={() => setCollapsedIds(new Set())}
               />
             )
           ) : loaded && orgMembers.length === 0 ? (
@@ -1312,23 +1291,11 @@ export function App() {
               showMatrix={orgShowMatrix}
               selectedIds={orgSelectedIds}
               selectionMode={selectionMode}
-              hasReportsById={orgVisibility.hasReportsById}
-              collapsedIds={orgCollapsedIds}
-              hiddenCountByManager={orgVisibility.hiddenCountByManager}
               hasManualPositions={hasManualPositions}
               onSelectMember={handleSelectEntity}
               onMarqueeSelect={handleMarqueeSelect}
               onMoveMembers={handleMoveEntities}
               onResetPositions={handleResetPositions}
-              onToggleCollapse={(id) =>
-                setOrgCollapsedIds((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(id)) next.delete(id);
-                  else next.add(id);
-                  return next;
-                })
-              }
-              onExpandAll={() => setOrgCollapsedIds(new Set())}
               onToggleDirection={() =>
                 setOrgDirection((d) => (d === 'vertical' ? 'horizontal' : 'vertical'))
               }

@@ -159,61 +159,23 @@ export function computeVisibleOrgMembers(
   members: OrgMember[],
   graph: OrgGraph,
   focusId: string | null,
-  collapsedIds: Set<string>,
-): {
-  visibleMembers: OrgMember[];
-  hiddenCountByManager: Record<string, number>;
-  hasReportsById: Record<string, boolean>;
-} {
-  const hasReportsById: Record<string, boolean> = {};
-  for (const m of members) {
-    hasReportsById[m.id] = (graph.directReportsById[m.id]?.length ?? 0) > 0;
+): OrgMember[] {
+  if (!focusId || !graph.membersById[focusId]) {
+    return members;
   }
 
-  let includedIds = new Set<string>(members.map((m) => m.id));
-
-  if (focusId && graph.membersById[focusId]) {
-    const focused = new Set<string>([focusId]);
-    // Peers (same direct manager)
-    const mgr = graph.managerById[focusId];
-    if (mgr) {
-      for (const peerId of graph.directReportsById[mgr] ?? []) {
-        focused.add(peerId);
-      }
-    }
-    // Upward reporting chain
-    let curr = mgr;
-    while (curr && !focused.has(curr)) {
-      focused.add(curr);
-      curr = graph.managerById[curr];
-    }
-    includedIds = focused;
-  }
-
-  const hiddenByCollapse = new Set<string>();
-  const hiddenCountByManager: Record<string, number> = {};
-
-  for (const mid of collapsedIds) {
-    if (!includedIds.has(mid)) continue;
-    const desc = new Set<string>();
-    const q = [...(graph.directReportsById[mid] ?? [])];
-    while (q.length > 0) {
-      const curr = q.shift()!;
-      if (!includedIds.has(curr) || desc.has(curr)) continue;
-      desc.add(curr);
-      for (const childId of graph.directReportsById[curr] ?? []) {
-        q.push(childId);
-      }
-    }
-    if (desc.size > 0) {
-      hiddenCountByManager[mid] = desc.size;
-      for (const id of desc) hiddenByCollapse.add(id);
+  const focused = new Set<string>([focusId]);
+  const mgr = graph.managerById[focusId];
+  if (mgr) {
+    for (const peerId of graph.directReportsById[mgr] ?? []) {
+      focused.add(peerId);
     }
   }
+  let curr = mgr;
+  while (curr && !focused.has(curr)) {
+    focused.add(curr);
+    curr = graph.managerById[curr];
+  }
 
-  const visibleMembers = members.filter(
-    (m) => includedIds.has(m.id) && !hiddenByCollapse.has(m.id),
-  );
-
-  return { visibleMembers, hiddenCountByManager, hasReportsById };
+  return members.filter((m) => focused.has(m.id));
 }
